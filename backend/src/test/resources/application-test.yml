@@ -1,0 +1,35 @@
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:campus_market;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema-test.sql
+
+security:
+  jwt:
+    secret: integration_test_secret_that_is_longer_than_32_bytes
+    expiration-seconds: 3600
+    refresh-expiration-seconds: 7200
+
+logging:
+  level:
+    com.campus.market: info
+
+app:
+  security:
+    refresh-store-enabled: false
+  rate-limit:
+    enabled: false
+  storage:
+    provider: local
+    upload-dir: ${java.io.tmpdir}/campus-market-test-uploads
+  cache:
+    goods-list:
+      enabled: false
+    goods-detail:
+      enabled: false

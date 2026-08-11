@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { operationLogs } from '@/api/admin'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
+import type { AdminOperationLog } from '@/types/api'
+const loading=ref(false),rows=ref<AdminOperationLog[]>([]),total=ref(0);const query=reactive({page:1,size:20,keyword:'',module:'',dates:[] as string[]})
+const modules=['AUTH','USER','GOODS','CATEGORY','REPORT','NOTICE','ADMIN','REVIEW']
+async function load(){loading.value=true;try{const data=await operationLogs({page:query.page,size:query.size,keyword:query.keyword||undefined,module:query.module||undefined,startDate:query.dates?.[0],endDate:query.dates?.[1]});rows.value=data.records;total.value=data.total}finally{loading.value=false}}
+function reset(){Object.assign(query,{page:1,keyword:'',module:'',dates:[]});void load()};onMounted(load)
+</script>
+<template><div><PageHeader title="操作日志" description="关键管理员行为由后端记录，支持模块与时间查询"/><section class="panel list-panel"><div class="filter-bar filter-wide"><ElInput v-model="query.keyword" clearable placeholder="行为、目标ID或详情"/><ElSelect v-model="query.module" clearable placeholder="操作模块"><ElOption v-for="item in modules" :key="item" :label="item" :value="item"/></ElSelect><ElDatePicker v-model="query.dates" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期"/><ElButton type="primary" @click="query.page=1;load()">查询</ElButton><ElButton @click="reset">重置</ElButton></div><ElTable v-loading="loading" :data="rows" empty-text="暂无操作日志"><ElTableColumn prop="adminName" label="管理员" min-width="110"/><ElTableColumn prop="module" label="模块" width="100"/><ElTableColumn prop="action" label="操作" width="110"/><ElTableColumn label="目标" min-width="175"><template #default="scope">{{scope.row.targetType||'-'}} {{scope.row.targetId||''}}</template></ElTableColumn><ElTableColumn prop="detail" label="详情" min-width="260" show-overflow-tooltip/><ElTableColumn prop="ipAddress" label="IP" min-width="130"/><ElTableColumn label="结果" width="90"><template #default="scope"><StatusTag :status="scope.row.result"/></template></ElTableColumn><ElTableColumn label="时间" min-width="165"><template #default="scope">{{new Date(scope.row.createTime).toLocaleString('zh-CN')}}</template></ElTableColumn></ElTable><ElPagination background layout="total,prev,pager,next" :current-page="query.page" :page-size="query.size" :total="total" @current-change="(p:number)=>{query.page=p;load()}"/></section></div></template>

@@ -1,0 +1,22 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { notices, removeNotice, saveNotice } from '@/api/admin'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
+import type { AdminNotice } from '@/types/api'
+
+const loading=ref(false),saving=ref(false),rows=ref<AdminNotice[]>([]),total=ref(0),dialog=ref(false),formRef=ref<FormInstance>()
+const query=reactive({page:1,size:15,keyword:'',status:''})
+const form=reactive({id:'',title:'',content:'',status:'DRAFT' as AdminNotice['status']})
+const rules:FormRules={title:[{required:true,message:'请输入公告标题',trigger:'blur'}],content:[{required:true,message:'请输入公告内容',trigger:'blur'}]}
+async function load(){loading.value=true;try{const data=await notices({page:query.page,size:query.size,keyword:query.keyword||undefined,status:query.status||undefined});rows.value=data.records;total.value=data.total}finally{loading.value=false}}
+function search(){query.page=1;void load()}
+function reset(){Object.assign(query,{page:1,keyword:'',status:''});void load()}
+function open(row?:AdminNotice){Object.assign(form,row?{id:row.id,title:row.title,content:row.content,status:row.status}:{id:'',title:'',content:'',status:'DRAFT'});dialog.value=true}
+async function submit(){if(!(await formRef.value?.validate().catch(()=>false)))return;saving.value=true;try{await saveNotice({title:form.title,content:form.content,status:form.status},form.id||undefined);ElMessage.success(form.id?'公告已更新':'公告已创建');dialog.value=false;await load()}finally{saving.value=false}}
+async function remove(row:AdminNotice){await ElMessageBox.confirm(`确定删除公告“${row.title}”吗？`,'删除公告',{type:'warning'});await removeNotice(row.id);ElMessage.success('公告已删除');await load()}
+const format=(v:string|null)=>v?new Date(v).toLocaleString('zh-CN'):'-'
+onMounted(load)
+</script>
+<template><div><PageHeader title="公告管理" description="创建、发布、下架平台公告，所有内容来自数据库"><ElButton type="primary" @click="open()">新增公告</ElButton></PageHeader><section class="panel list-panel"><div class="filter-bar"><ElInput v-model="query.keyword" clearable placeholder="搜索公告标题或内容" @keyup.enter="search"/><ElSelect v-model="query.status" clearable placeholder="全部状态"><ElOption label="草稿" value="DRAFT"/><ElOption label="已发布" value="PUBLISHED"/><ElOption label="已下架" value="OFFLINE"/></ElSelect><ElButton type="primary" @click="search">查询</ElButton><ElButton @click="reset">重置</ElButton></div><ElTable v-loading="loading" :data="rows" empty-text="暂无公告"><ElTableColumn prop="title" label="标题" min-width="220"/><ElTableColumn label="内容摘要" min-width="300"><template #default="scope">{{scope.row.content.slice(0,70)}}{{scope.row.content.length>70?'…':''}}</template></ElTableColumn><ElTableColumn label="状态" width="100"><template #default="scope"><StatusTag :status="scope.row.status"/></template></ElTableColumn><ElTableColumn prop="publisherName" label="管理员" width="120"/><ElTableColumn label="发布时间" min-width="165"><template #default="scope">{{format(scope.row.publishTime)}}</template></ElTableColumn><ElTableColumn label="创建时间" min-width="165"><template #default="scope">{{format(scope.row.createTime)}}</template></ElTableColumn><ElTableColumn label="操作" width="130" fixed="right"><template #default="scope"><ElButton link type="primary" @click="open(scope.row)">编辑</ElButton><ElButton link type="danger" @click="remove(scope.row)">删除</ElButton></template></ElTableColumn></ElTable><ElPagination background layout="total,prev,pager,next" :current-page="query.page" :page-size="query.size" :total="total" @current-change="(p:number)=>{query.page=p;load()}"/></section><ElDialog v-model="dialog" :title="form.id?'编辑公告':'新增公告'" width="640px"><ElForm ref="formRef" :model="form" :rules="rules" label-position="top"><ElFormItem label="公告标题" prop="title"><ElInput v-model="form.title" maxlength="120" show-word-limit/></ElFormItem><ElFormItem label="公告内容" prop="content"><ElInput v-model="form.content" type="textarea" :rows="9" maxlength="10000" show-word-limit/></ElFormItem><ElFormItem label="状态"><ElRadioGroup v-model="form.status"><ElRadioButton value="DRAFT">保存草稿</ElRadioButton><ElRadioButton value="PUBLISHED">立即发布</ElRadioButton><ElRadioButton value="OFFLINE">下架</ElRadioButton></ElRadioGroup></ElFormItem></ElForm><template #footer><ElButton @click="dialog=false">取消</ElButton><ElButton type="primary" :loading="saving" @click="submit">保存</ElButton></template></ElDialog></div></template>

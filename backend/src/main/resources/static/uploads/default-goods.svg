@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+  <title id="title">校园闲置商品默认图</title>
+  <desc id="desc">绿色与米白色构成的校园交易平台商品占位图</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eefbf3"/>
+      <stop offset="1" stop-color="#f8f5e9"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34a66f"/>
+      <stop offset="1" stop-color="#18794e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="115" cy="100" r="54" fill="#d9f4e4"/>
+  <circle cx="690" cy="505" r="82" fill="#f2eacb"/>
+  <path d="M245 210h310l34 260H211z" fill="url(#bag)"/>
+  <path d="M310 225c0-60 38-105 90-105s90 45 90 105" fill="none" stroke="#18794e" stroke-width="28" stroke-linecap="round"/>
+  <path d="M318 332h164" stroke="#fff" stroke-width="24" stroke-linecap="round" opacity=".92"/>
+  <path d="M400 270v124" stroke="#fff" stroke-width="24" stroke-linecap="round" opacity=".92"/>
+  <text x="400" y="535" fill="#345348" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="34" font-weight="700" text-anchor="middle">校园好物 · 循环新生</text>
+</svg>
