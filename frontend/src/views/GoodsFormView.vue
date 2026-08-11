@@ -13,10 +13,11 @@ import { uploadGoodsImage } from '@/api/files'
 import { createGoods, fetchCategories, fetchManageGoodsDetail, updateGoods } from '@/api/goods'
 import ImageWithFallback from '@/components/ImageWithFallback.vue'
 import { useUserStore } from '@/stores/user'
-import type { Category, GoodsPayload } from '@/types/api'
+import type { Category, GoodsDetail, GoodsPayload } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { demoCategories, getDemoGoodsDetail } from '@/data/demo'
-import { demoModeMessage, isDemoMode } from '@/config/runtime'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoUser, saveDemoPublishedGoods } from '@/data/demoStorage'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,10 +72,6 @@ const rules: FormRules<GoodsPayload> = {
 }
 
 function beforeImageUpload(file: UploadRawFile) {
-  if (isDemoMode) {
-    ElMessage.info(demoModeMessage)
-    return false
-  }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     ElMessage.warning('仅支持 JPG、PNG、WebP 图片')
     return false
@@ -119,6 +116,14 @@ function addManualImage() {
 }
 
 async function uploadImage(options: UploadRequestOptions) {
+  if (isDemoMode) {
+    const previewUrl = URL.createObjectURL(options.file)
+    if (form.images.length < 9) form.images.push(previewUrl)
+    options.onSuccess({ objectName: previewUrl, url: previewUrl })
+    await formRef.value?.validateField('images')
+    ElMessage.success('图片添加成功')
+    return
+  }
   uploading.value = true
   try {
     const result = await uploadGoodsImage(options.file)
@@ -142,11 +147,30 @@ async function uploadImage(options: UploadRequestOptions) {
 }
 
 async function submit() {
+  if (!(await formRef.value?.validate().catch(() => false))) return
   if (isDemoMode) {
-    ElMessage.info(demoModeMessage)
+    const now = new Date().toISOString()
+    const category = demoCategories.find(item => item.id === form.categoryId) ?? demoCategories[0]!
+    const user = getDemoUser()
+    const goods: GoodsDetail = {
+      id: editingId.value || `demo-published-${Date.now()}`,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      price: Number(form.price),
+      status: 'ON_SALE',
+      category,
+      images: [...form.images],
+      seller: { id: user.id, nickname: user.nickname, school: user.school },
+      viewCount: 0,
+      createTime: now,
+      updateTime: now,
+    }
+    userStore.loginDemo(user)
+    saveDemoPublishedGoods(goods)
+    ElMessage.success('商品发布成功（演示）')
+    await router.replace('/goods')
     return
   }
-  if (!(await formRef.value?.validate().catch(() => false))) return
   submitting.value = true
   try {
     const payload = {

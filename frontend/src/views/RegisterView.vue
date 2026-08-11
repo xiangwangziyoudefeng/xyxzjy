@@ -6,12 +6,16 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { registerUser } from '@/api/user'
 import type { RegisterPayload } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { isDemoMode } from '@/config/runtime'
+import { useUserStore } from '@/stores/user'
+import type { UserProfile } from '@/types/api'
 
 interface RegisterForm extends RegisterPayload {
   confirmPassword: string
 }
 
 const router = useRouter()
+const userStore = useUserStore()
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const form = reactive<RegisterForm>({
@@ -54,6 +58,25 @@ async function submit() {
   if (!(await formRef.value?.validate().catch(() => false))) return
   submitting.value = true
   try {
+    if (isDemoMode) {
+      const now = new Date().toISOString()
+      const profile: UserProfile = {
+        id: `demo-user-${Date.now()}`,
+        username: form.username,
+        nickname: form.nickname,
+        school: form.school,
+        email: form.email,
+        avatarUrl: null,
+        bio: '校园二手交易平台体验用户',
+        role: 'USER',
+        createTime: now,
+        updateTime: now,
+      }
+      userStore.loginDemo(profile)
+      ElMessage.success('账号创建成功')
+      await router.replace('/profile')
+      return
+    }
     const { confirmPassword: _confirmPassword, ...payload } = form
     await registerUser(payload)
     ElMessage.success('注册成功，请登录')

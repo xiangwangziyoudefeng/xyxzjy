@@ -6,6 +6,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import type { LoginPayload } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { isDemoMode } from '@/config/runtime'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,6 +42,15 @@ async function submit() {
     submitting.value = false
   }
 }
+
+async function demoLogin() {
+  userStore.loginDemo()
+  ElMessage.success('登录成功')
+  const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : '/profile'
+  await router.replace(redirect)
+}
 </script>
 
 <template>
@@ -57,6 +67,7 @@ async function submit() {
         <h1 id="login-title">登录 Campus Market</h1>
         <p>继续发现身边值得拥有的校园好物。</p>
       </div>
+      <ElButton v-if="isDemoMode" class="submit-button" type="primary" @click="demoLogin">进入校园平台</ElButton>
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
         <ElFormItem label="用户名" prop="username">
           <ElInput v-model="form.username" autocomplete="username" placeholder="请输入用户名" />
@@ -71,7 +82,7 @@ async function submit() {
             @keyup.enter="submit"
           />
         </ElFormItem>
-        <ElButton class="submit-button" type="primary" native-type="submit" :loading="submitting">
+        <ElButton v-if="!isDemoMode" class="submit-button" type="primary" native-type="submit" :loading="submitting">
           JWT 安全登录
         </ElButton>
       </ElForm>

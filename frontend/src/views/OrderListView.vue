@@ -6,6 +6,8 @@ import { fetchOrderList } from '@/api/order'
 import ImageWithFallback from '@/components/ImageWithFallback.vue'
 import type { Order, OrderListParams, OrderRole, OrderStatus } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoOrders } from '@/data/demoStorage'
 
 const loading = ref(false)
 const orders = ref<Order[]>([])
@@ -23,6 +25,16 @@ const statusLabels: Record<OrderStatus, string> = {
 
 async function loadOrders() {
   loading.value = true
+  if (isDemoMode) {
+    const records = getDemoOrders()
+      .filter(order => filters.role === order.currentUserRole)
+      .filter(order => !filters.status || order.status === filters.status)
+    total.value = records.length
+    const start = (filters.page - 1) * filters.size
+    orders.value = records.slice(start, start + filters.size)
+    loading.value = false
+    return
+  }
   try {
     const result = await fetchOrderList(filters)
     orders.value = result.records

@@ -8,6 +8,8 @@ import { createReview, fetchGoodsReviews } from '@/api/review'
 import ImageWithFallback from '@/components/ImageWithFallback.vue'
 import type { Order, OrderStatus, Review } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoOrders, saveDemoOrder } from '@/data/demoStorage'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,6 +36,19 @@ async function changeStatus(target: OrderStatus, message: string) {
   try {
     await ElMessageBox.confirm(message, '订单状态确认', { type: target === 'CANCEL' ? 'warning' : 'info' })
     acting.value = true
+    if (isDemoMode) {
+      const now = new Date().toISOString()
+      order.value = {
+        ...order.value,
+        status: target,
+        updateTime: now,
+        finishTime: target === 'FINISHED' ? now : order.value.finishTime,
+        cancelTime: target === 'CANCEL' ? now : order.value.cancelTime,
+      }
+      saveDemoOrder(order.value)
+      ElMessage.success('订单状态已更新')
+      return
+    }
     order.value = target === 'TRADING'
       ? await confirmOrder(order.value.id)
       : target === 'FINISHED'
@@ -50,6 +65,7 @@ async function changeStatus(target: OrderStatus, message: string) {
 
 async function loadExistingReview() {
   if (!order.value || order.value.status !== 'FINISHED') return
+  if (isDemoMode) return
   const result = await fetchGoodsReviews(order.value.goodsId, 1, 100)
   existingReview.value = result.records.find((item) => item.orderId === order.value?.id) ?? null
 }
@@ -61,6 +77,21 @@ async function submitReview() {
   }
   reviewing.value = true
   try {
+    if (isDemoMode) {
+      const now = new Date().toISOString()
+      existingReview.value = {
+        id: `demo-review-${Date.now()}`,
+        orderId: order.value.id,
+        goodsId: order.value.goodsId,
+        reviewer: order.value.buyer,
+        reviewedUser: order.value.seller,
+        rating: reviewRating.value,
+        content: reviewContent.value.trim(),
+        createTime: now,
+      }
+      ElMessage.success('评价已发布，感谢你的分享')
+      return
+    }
     existingReview.value = await createReview({
       orderId: order.value.id,
       rating: reviewRating.value,
@@ -75,6 +106,12 @@ async function submitReview() {
 }
 
 onMounted(async () => {
+  if (isDemoMode) {
+    order.value = getDemoOrders().find(item => item.id === String(route.params.id)) ?? null
+    if (!order.value) await router.replace('/orders')
+    loading.value = false
+    return
+  }
   try {
     order.value = await fetchOrderDetail(String(route.params.id))
     await loadExistingReview()

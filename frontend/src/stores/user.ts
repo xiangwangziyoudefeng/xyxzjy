@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 
 import { fetchCurrentUser, loginUser } from '@/api/user'
 import type { LoginPayload, UserProfile } from '@/types/api'
+import { isDemoMode } from '@/config/runtime'
+import { defaultDemoUser, getDemoUser, saveDemoSession } from '@/data/demoStorage'
 
 const TOKEN_KEY = 'campus-market-token'
 const USER_KEY = 'campus-market-user'
@@ -30,6 +32,10 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function login(payload: LoginPayload) {
+    if (isDemoMode) {
+      loginDemo()
+      return
+    }
     const result = await loginUser(payload)
     token.value = result.token
     localStorage.setItem(TOKEN_KEY, result.token)
@@ -38,7 +44,17 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function loadProfile() {
+    if (isDemoMode) {
+      persistUser(getDemoUser())
+      return
+    }
     persistUser(await fetchCurrentUser())
+  }
+
+  function loginDemo(profile: UserProfile = defaultDemoUser) {
+    const stored = saveDemoSession(profile)
+    token.value = 'demo-session-token'
+    persistUser(stored)
   }
 
   function setProfile(profile: UserProfile) {
@@ -53,5 +69,5 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem(REFRESH_KEY)
   }
 
-  return { token, user, isAuthenticated, login, loadProfile, setProfile, logout }
+  return { token, user, isAuthenticated, login, loginDemo, loadProfile, setProfile, logout }
 })

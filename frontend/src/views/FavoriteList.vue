@@ -7,6 +7,9 @@ import GoodsImage from '@/components/GoodsImage.vue'
 import type { FavoriteGoods } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatSchoolName } from '@/utils/goods'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoGoodsDetail } from '@/data/demo'
+import { getDemoFavoriteIds, removeDemoFavorite } from '@/data/demoStorage'
 
 const loading = ref(false)
 const records = ref<FavoriteGoods[]>([])
@@ -16,6 +19,26 @@ const total = ref(0)
 
 async function load() {
   loading.value = true
+  if (isDemoMode) {
+    const allRecords = getDemoFavoriteIds().flatMap((goodsId) => {
+      const goods = getDemoGoodsDetail(goodsId)
+      if (!goods) return []
+      return [{
+        goodsId: goods.id,
+        title: goods.title,
+        price: goods.price,
+        status: goods.status,
+        coverImage: goods.images[0] ?? null,
+        seller: goods.seller,
+        favoritedAt: goods.updateTime,
+      } satisfies FavoriteGoods]
+    })
+    total.value = allRecords.length
+    const start = (page.value - 1) * size
+    records.value = allRecords.slice(start, start + size)
+    loading.value = false
+    return
+  }
   try {
     const result = await fetchMyFavorites(page.value, size)
     records.value = result.records
@@ -28,6 +51,12 @@ async function load() {
 }
 
 async function remove(item: FavoriteGoods) {
+  if (isDemoMode) {
+    removeDemoFavorite(item.goodsId)
+    ElMessage.success('已取消收藏')
+    await load()
+    return
+  }
   try {
     await removeFavorite(item.goodsId)
     ElMessage.success('已取消收藏')

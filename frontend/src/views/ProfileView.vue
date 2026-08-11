@@ -7,6 +7,8 @@ import { useUserStore } from '@/stores/user'
 import type { UpdateProfilePayload } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { resolveImageUrl } from '@/utils/image'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoFavoriteIds, getDemoOrders } from '@/data/demoStorage'
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -18,6 +20,8 @@ const submitting = ref(false)
 const avatarUploading = ref(false)
 const avatarLoadFailed = ref(false)
 const avatarPreview = ref<string | null>(null)
+const demoFavoriteCount = ref(0)
+const demoOrderCount = ref(0)
 const form = reactive<UpdateProfilePayload>({ nickname: '', school: '', email: '', avatarUrl: '', bio: '' })
 const rules: FormRules<UpdateProfilePayload> = {
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
@@ -51,6 +55,10 @@ onMounted(async () => {
   try {
     await userStore.loadProfile()
     syncForm()
+    if (isDemoMode) {
+      demoFavoriteCount.value = getDemoFavoriteIds().length
+      demoOrderCount.value = getDemoOrders().length
+    }
   } catch (error) {
     ElMessage.error(getApiErrorMessage(error, '个人资料加载失败'))
   } finally {
@@ -81,6 +89,10 @@ async function changeAvatar(event: Event) {
   releasePreview()
   avatarPreview.value = URL.createObjectURL(file)
   avatarLoadFailed.value = false
+  if (isDemoMode) {
+    ElMessage.success('头像修改成功')
+    return
+  }
   avatarUploading.value = true
   try {
     const profile = await uploadCurrentUserAvatar(file)
@@ -99,6 +111,20 @@ async function submit() {
   if (!(await formRef.value?.validate().catch(() => false))) return
   submitting.value = true
   try {
+    if (isDemoMode) {
+      if (userStore.user) {
+        userStore.setProfile({
+          ...userStore.user,
+          nickname: form.nickname,
+          school: form.school,
+          email: form.email,
+          bio: form.bio ?? '',
+          updateTime: new Date().toISOString(),
+        })
+      }
+      ElMessage.success('个人资料已保存')
+      return
+    }
     const profile = await updateCurrentUser({
       nickname: form.nickname,
       school: form.school,
@@ -125,6 +151,7 @@ async function submit() {
       </div>
       <strong>{{ userStore.user?.nickname || '校园用户' }}</strong>
       <small>{{ userStore.user?.school || '校园交易平台' }}</small>
+      <div v-if="isDemoMode" class="demo-profile-stats"><span><strong>{{ demoFavoriteCount }}</strong><small>收藏</small></span><span><strong>{{ demoOrderCount }}</strong><small>订单</small></span></div>
       <nav><RouterLink class="active" to="/profile">个人资料</RouterLink><RouterLink to="/profile/goods">我的商品</RouterLink><RouterLink to="/profile/favorites">我的收藏</RouterLink><RouterLink to="/orders">我的订单</RouterLink><RouterLink to="/chat">消息中心</RouterLink></nav>
     </aside>
 

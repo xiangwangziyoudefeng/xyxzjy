@@ -4,6 +4,7 @@ import dailyImage from '@/assets/category/daily.webp'
 import digitalImage from '@/assets/category/digital.webp'
 import sportsImage from '@/assets/category/sports.webp'
 import type { Category, GoodsDetail, GoodsListParams, GoodsSummary, PageResult } from '@/types/api'
+import { getDemoPublishedGoods } from '@/data/demoStorage'
 
 export const demoCategories: Category[] = [
   { id: 'demo-digital', name: '数码电子' },
@@ -23,6 +24,21 @@ export const demoGoods: GoodsSummary[] = [
   { id: 'demo-hoodie', title: '校园休闲连帽卫衣', price: 69.9, status: 'ON_SALE', category: demoCategories[4]!, coverImage: clothesImage, seller, viewCount: 112, createTime: '2026-08-06T09:40:00' },
 ]
 
+export function getAllDemoGoods(): GoodsSummary[] {
+  const published = getDemoPublishedGoods().map((item): GoodsSummary => ({
+    id: item.id,
+    title: item.title,
+    price: item.price,
+    status: item.status,
+    category: item.category,
+    coverImage: item.images[0] ?? null,
+    seller: item.seller,
+    viewCount: item.viewCount,
+    createTime: item.createTime,
+  }))
+  return [...published, ...demoGoods]
+}
+
 const descriptions: Record<string, string> = {
   'demo-keyboard': '轻巧耐用的机械键盘，键帽和灯光状态良好，适合宿舍学习、编程与日常使用。',
   'demo-math-book': '高等数学教材配套课堂笔记，重点清晰，适合复习、预习和期末备考。',
@@ -33,7 +49,7 @@ const descriptions: Record<string, string> = {
 
 export function getDemoGoodsPage(params: GoodsListParams): PageResult<GoodsSummary> {
   const keyword = params.keyword?.trim().toLocaleLowerCase('zh-CN') ?? ''
-  const records = demoGoods
+  const records = getAllDemoGoods()
     .filter(item => !keyword || item.title.toLocaleLowerCase('zh-CN').includes(keyword))
     .filter(item => !params.categoryId || item.category.id === params.categoryId)
     .slice()
@@ -56,6 +72,8 @@ export function getDemoGoodsPage(params: GoodsListParams): PageResult<GoodsSumma
 }
 
 export function getDemoGoodsDetail(id: string): GoodsDetail | null {
+  const published = getDemoPublishedGoods().find(goods => goods.id === id)
+  if (published) return published
   const item = demoGoods.find(goods => goods.id === id)
   if (!item?.seller || !item.coverImage) return null
   return {

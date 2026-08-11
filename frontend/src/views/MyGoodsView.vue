@@ -6,6 +6,8 @@ import GoodsImage from '@/components/GoodsImage.vue'
 import type { GoodsSummary } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatSchoolName } from '@/utils/goods'
+import { isDemoMode } from '@/config/runtime'
+import { getDemoPublishedGoods, removeDemoPublishedGoods } from '@/data/demoStorage'
 
 const loading = ref(false)
 const goods = ref<GoodsSummary[]>([])
@@ -17,6 +19,27 @@ const statusLabels: Record<GoodsSummary['status'], string> = {
 
 async function load() {
   loading.value = true
+  if (isDemoMode) {
+    const keyword = query.keyword.trim().toLocaleLowerCase('zh-CN')
+    const records = getDemoPublishedGoods()
+      .filter(item => !keyword || item.title.toLocaleLowerCase('zh-CN').includes(keyword))
+      .map((item): GoodsSummary => ({
+        id: item.id,
+        title: item.title,
+        price: item.price,
+        status: item.status,
+        category: item.category,
+        coverImage: item.images[0] ?? null,
+        seller: item.seller,
+        viewCount: item.viewCount,
+        createTime: item.createTime,
+      }))
+    total.value = records.length
+    const start = (query.page - 1) * query.size
+    goods.value = records.slice(start, start + query.size)
+    loading.value = false
+    return
+  }
   try {
     const result = await fetchMyGoods({ page: query.page, size: query.size, keyword: query.keyword || undefined, sort: query.sort })
     goods.value = result.records
@@ -28,6 +51,12 @@ async function load() {
 function search() { query.page = 1; void load() }
 async function remove(item: GoodsSummary) {
   await ElMessageBox.confirm(`确定删除“${item.title}”吗？`, '删除商品', { type: 'warning' })
+  if (isDemoMode) {
+    removeDemoPublishedGoods(item.id)
+    ElMessage.success('商品已删除')
+    await load()
+    return
+  }
   try { await deleteGoods(item.id); ElMessage.success('商品已删除'); await load() }
   catch (error) { ElMessage.error(getApiErrorMessage(error, '删除失败')) }
 }

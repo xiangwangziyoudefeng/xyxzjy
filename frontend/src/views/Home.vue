@@ -14,7 +14,7 @@ import entertainmentImage from '@/assets/category/entertainment.webp'
 import otherImage from '@/assets/category/other.webp'
 import type { Category, GoodsSummary, PublicNotice } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
-import { demoCategories, demoGoods } from '@/data/demo'
+import { demoCategories, getAllDemoGoods } from '@/data/demo'
 import { isDemoMode } from '@/config/runtime'
 
 const loading = ref(true)
@@ -36,6 +36,7 @@ const categoryImages: Record<string, string> = {
 }
 
 function useDemoContent() {
+  const demoGoods = getAllDemoGoods()
   categories.value = demoCategories
   popular.value = demoGoods
   recommended.value = [...demoGoods].reverse()

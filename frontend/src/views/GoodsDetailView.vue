@@ -13,8 +13,9 @@ import { useUserStore } from '@/stores/user'
 import type { GoodsDetail, GoodsSummary, Review } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatSchoolName, getGoodsImages, getGoodsPlaceholder } from '@/utils/goods'
-import { demoGoods, getDemoGoodsDetail } from '@/data/demo'
-import { demoModeMessage, isDemoMode } from '@/config/runtime'
+import { getAllDemoGoods, getDemoGoodsDetail } from '@/data/demo'
+import { isDemoMode } from '@/config/runtime'
+import { createDemoOrder, isDemoFavorite, toggleDemoFavorite } from '@/data/demoStorage'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +30,8 @@ const reviews = ref<Review[]>([])
 const reviewTotal = ref(0)
 const relatedGoods = ref<GoodsSummary[]>([])
 const reportDialog = ref(false)
+const contactDialog = ref(false)
+const purchaseDialog = ref(false)
 const reporting = ref(false)
 const reportReason = ref('商品信息与描述不符')
 const reportDescription = ref('')
@@ -41,15 +44,13 @@ const averageRating = computed(() => reviews.value.length
   ? reviews.value.reduce((sum, item) => sum + item.rating, 0) / reviews.value.length
   : 0)
 
-function showDemoUnavailable() {
-  if (!isDemoMode) return false
-  ElMessage.info(demoModeMessage)
-  return true
-}
-
 async function removeGoods() {
   if (!goods.value) return
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    ElMessage.success('商品已从演示列表移除')
+    await router.replace('/goods')
+    return
+  }
   try {
     await ElMessageBox.confirm('删除后商品将不再对外展示，确认删除吗？', '删除商品', { type: 'warning' })
     deleting.value = true
@@ -66,7 +67,10 @@ async function removeGoods() {
 
 async function buyGoods() {
   if (!goods.value) return
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    purchaseDialog.value = true
+    return
+  }
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -87,7 +91,10 @@ async function buyGoods() {
 
 async function contactSeller() {
   if (!goods.value) return
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    contactDialog.value = true
+    return
+  }
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -97,7 +104,12 @@ async function contactSeller() {
 
 async function toggleFavorite() {
   if (!goods.value) return
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    if (!userStore.isAuthenticated) userStore.loginDemo()
+    favorited.value = toggleDemoFavorite(goods.value.id)
+    ElMessage.success(favorited.value ? '收藏成功' : '已取消收藏')
+    return
+  }
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -116,7 +128,11 @@ async function toggleFavorite() {
 }
 
 async function openReport() {
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    reportReason.value = '虚假信息'
+    reportDialog.value = true
+    return
+  }
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -125,7 +141,12 @@ async function openReport() {
 }
 
 async function submitReport() {
-  if (showDemoUnavailable()) return
+  if (isDemoMode) {
+    ElMessage.success('举报已提交，感谢你的反馈')
+    reportDialog.value = false
+    reportDescription.value = ''
+    return
+  }
   if (!goods.value || reportDescription.value.trim().length < 5) {
     ElMessage.warning('请填写至少5个字符的举报说明')
     return
@@ -141,6 +162,15 @@ async function submitReport() {
   } finally { reporting.value = false }
 }
 
+async function confirmDemoPurchase() {
+  if (!goods.value) return
+  if (!userStore.isAuthenticated) userStore.loginDemo()
+  createDemoOrder(goods.value)
+  purchaseDialog.value = false
+  ElMessage.success('订单已创建（演示）')
+  await router.push('/orders')
+}
+
 onMounted(async () => {
   const goodsId = String(route.params.id)
   if (isDemoMode) {
@@ -150,7 +180,8 @@ onMounted(async () => {
       await router.replace('/goods')
     } else {
       goods.value = detail
-      relatedGoods.value = demoGoods
+      favorited.value = isDemoFavorite(goodsId)
+      relatedGoods.value = getAllDemoGoods()
         .filter(item => item.category.id === detail.category.id && item.id !== goodsId)
         .slice(0, 4)
     }
@@ -225,7 +256,25 @@ onMounted(async () => {
         <header class="section-heading"><div><span>MORE TO EXPLORE</span><h2 id="related-goods-title">相关推荐</h2></div><RouterLink :to="{ path: '/goods', query: { categoryId: goods.category.id } }">查看更多 →</RouterLink></header>
         <div class="home-product-grid"><RouterLink v-for="item in relatedGoods" :key="item.id" class="home-product-card" :to="`/goods/${item.id}`"><div class="goods-cover"><GoodsImage :goods="item" :alt="item.title" /></div><div><h3>{{ item.title }}</h3><p class="school-line"><span aria-hidden="true">⌖</span>{{ formatSchoolName(item.seller?.school) }}</p><footer><strong><small>¥</small>{{ Number(item.price).toFixed(2) }}</strong><span>{{ item.viewCount }} 浏览</span></footer></div></RouterLink><ElEmpty v-if="relatedGoods.length === 0" description="暂无同类推荐" /></div>
       </section>
-      <ElDialog v-model="reportDialog" title="举报商品" width="min(520px, 92vw)"><ElForm label-position="top"><ElFormItem label="举报原因"><ElSelect v-model="reportReason" style="width:100%"><ElOption label="商品信息与描述不符" value="商品信息与描述不符"/><ElOption label="疑似违规或不适宜商品" value="疑似违规或不适宜商品"/><ElOption label="价格或交易信息异常" value="价格或交易信息异常"/><ElOption label="其他问题" value="其他问题"/></ElSelect></ElFormItem><ElFormItem label="详细说明"><ElInput v-model="reportDescription" type="textarea" :rows="5" maxlength="500" show-word-limit placeholder="请说明具体情况，便于管理员核实"/></ElFormItem></ElForm><template #footer><ElButton @click="reportDialog=false">取消</ElButton><ElButton type="primary" :loading="reporting" @click="submitReport">提交举报</ElButton></template></ElDialog>
+      <ElDialog v-model="reportDialog" title="举报商品" width="min(520px, 92vw)"><ElForm label-position="top"><ElFormItem label="举报原因"><ElSelect v-model="reportReason" style="width:100%"><ElOption label="虚假信息" value="虚假信息"/><ElOption label="违禁商品" value="违禁商品"/><ElOption label="价格异常" value="价格异常"/><ElOption label="其他" value="其他"/></ElSelect></ElFormItem><ElFormItem label="详细说明"><ElInput v-model="reportDescription" type="textarea" :rows="5" maxlength="500" show-word-limit placeholder="请说明具体情况，便于管理员核实"/></ElFormItem></ElForm><template #footer><ElButton @click="reportDialog=false">取消</ElButton><ElButton type="primary" :loading="reporting" @click="submitReport">提交举报</ElButton></template></ElDialog>
+      <ElDialog v-model="contactDialog" title="联系卖家" width="min(460px, 92vw)">
+        <div v-if="goods" class="demo-contact-card">
+          <div class="seller-avatar">{{ goods.seller.nickname.slice(0, 1) }}</div>
+          <div><strong>{{ goods.seller.nickname }}</strong><p>{{ formatSchoolName(goods.seller.school) }}</p></div>
+        </div>
+        <p class="demo-dialog-copy">这是在线展示页面，实际项目连接后端后可使用即时聊天功能。</p>
+        <template #footer><ElButton type="primary" @click="contactDialog=false">知道了</ElButton></template>
+      </ElDialog>
+      <ElDialog v-model="purchaseDialog" title="确认购买" width="min(500px, 92vw)">
+        <div v-if="goods" class="demo-purchase-summary">
+          <p><span>商品名称</span><strong>{{ goods.title }}</strong></p>
+          <p><span>商品价格</span><strong class="detail-price">¥{{ Number(goods.price).toFixed(2) }}</strong></p>
+          <p><span>卖家</span><strong>{{ goods.seller.nickname }}</strong></p>
+          <p><span>交易方式</span><strong>校内面交</strong></p>
+        </div>
+        <small class="demo-dialog-note">在线展示数据不会产生真实交易</small>
+        <template #footer><ElButton @click="purchaseDialog=false">暂不购买</ElButton><ElButton type="primary" @click="confirmDemoPurchase">确认购买</ElButton></template>
+      </ElDialog>
     </template>
   </section>
 </template>
