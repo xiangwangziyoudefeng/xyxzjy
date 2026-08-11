@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/campus-market/' : '/',
+  base: command === 'build' ? '/xyxzjy/' : '/',
   plugins: [vue()],
   build: {
     rollupOptions: {

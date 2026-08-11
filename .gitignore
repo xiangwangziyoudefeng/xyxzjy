@@ -32,3 +32,6 @@ admin-frontend/dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Backend runtime logs
+backend/logs/
