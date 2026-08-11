@@ -15,6 +15,7 @@ import otherImage from '@/assets/category/other.webp'
 import type { Category, GoodsSummary, PublicNotice } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { demoCategories, demoGoods } from '@/data/demo'
+import { isDemoMode } from '@/config/runtime'
 
 const loading = ref(true)
 const categories = ref<Category[]>([])
@@ -23,7 +24,6 @@ const recommended = ref<GoodsSummary[]>([])
 const latest = ref<GoodsSummary[]>([])
 const notices = ref<PublicNotice[]>([])
 const activeNotice = ref<PublicNotice | null>(null)
-const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 const categoryImages: Record<string, string> = {
   数码电子: digitalImage,
   书籍教材: booksImage,
@@ -44,7 +44,7 @@ function useDemoContent() {
 }
 
 onMounted(async () => {
-  if (demoMode) {
+  if (isDemoMode) {
     useDemoContent()
     loading.value = false
     return
@@ -64,8 +64,7 @@ onMounted(async () => {
     notices.value = noticeData
     if (!recommended.value.length) recommended.value = recommendData.records
   } catch (error) {
-    useDemoContent()
-    ElMessage.warning(getApiErrorMessage(error, '暂时无法连接服务，已展示本地演示内容'))
+    ElMessage.error(getApiErrorMessage(error, '首页内容加载失败'))
   } finally { loading.value = false }
 })
 </script>

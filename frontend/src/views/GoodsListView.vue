@@ -15,6 +15,8 @@ import sportsImage from '@/assets/category/sports.webp'
 import type { Category, GoodsListParams, GoodsSummary } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatSchoolName } from '@/utils/goods'
+import { demoCategories, getDemoGoodsPage } from '@/data/demo'
+import { isDemoMode } from '@/config/runtime'
 
 const loading = ref(false)
 const route = useRoute()
@@ -38,10 +40,30 @@ const categoryPresentation: Record<string, { image: string; description: string 
   服装配饰: { image: clothesImage, description: '衣物 · 鞋包 · 校园穿搭' },
 }
 
-const quickNames = ['数码电子', '书籍教材', '生活用品', '运动户外', '服装配饰']
+const quickNames = ['数码电子', '教材资料', '生活用品', '运动户外', '服装配饰']
+
+function findQuickCategory(name: string) {
+  return categories.value.find((category) => (
+    category.name === name
+    || (name === '教材资料' && category.name === '书籍教材')
+  ))
+}
 
 async function loadGoods() {
   loading.value = true
+  if (isDemoMode) {
+    const result = getDemoGoodsPage({
+      page: filters.page,
+      size: filters.size,
+      keyword: filters.keyword?.trim() || undefined,
+      categoryId: filters.categoryId || undefined,
+      sort: filters.sort,
+    })
+    goods.value = result.records
+    total.value = result.total
+    loading.value = false
+    return
+  }
   try {
     const result = await fetchGoodsList({
       page: filters.page,
@@ -99,6 +121,11 @@ function getCategoryPresentation(name: string) {
 
 onMounted(async () => {
   if (typeof route.query.categoryId === 'string') filters.categoryId = route.query.categoryId
+  if (isDemoMode) {
+    categories.value = demoCategories
+    await loadGoods()
+    return
+  }
   try {
     categories.value = await fetchCategories()
   } catch (error) {
@@ -167,8 +194,8 @@ onMounted(async () => {
           :key="name"
           class="category-quick-card"
           type="button"
-          :aria-pressed="filters.categoryId === categories.find(item => item.name === name)?.id"
-          @click="selectCategory(categories.find(item => item.name === name))"
+          :aria-pressed="filters.categoryId === findQuickCategory(name)?.id"
+          @click="selectCategory(findQuickCategory(name))"
         >
           <span class="category-cover">
             <ImageWithFallback :src="getCategoryPresentation(name).image" :alt="`${displayCategoryName(name)}分类商品`" />

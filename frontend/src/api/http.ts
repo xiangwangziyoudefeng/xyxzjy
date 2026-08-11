@@ -1,5 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import type { ApiResponse, LoginResult } from '@/types/api'
+import { demoModeMessage, isDemoMode } from '@/config/runtime'
 
 interface RetryConfig extends InternalAxiosRequestConfig { _retry?: boolean }
 let refreshRequest: Promise<string> | null = null
@@ -21,6 +22,7 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
+  if (isDemoMode) return Promise.reject(new Error(demoModeMessage))
   const token = localStorage.getItem('campus-market-token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

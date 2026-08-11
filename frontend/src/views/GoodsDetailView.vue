@@ -13,6 +13,8 @@ import { useUserStore } from '@/stores/user'
 import type { GoodsDetail, GoodsSummary, Review } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatSchoolName, getGoodsImages, getGoodsPlaceholder } from '@/utils/goods'
+import { demoGoods, getDemoGoodsDetail } from '@/data/demo'
+import { demoModeMessage, isDemoMode } from '@/config/runtime'
 
 const route = useRoute()
 const router = useRouter()
@@ -39,8 +41,15 @@ const averageRating = computed(() => reviews.value.length
   ? reviews.value.reduce((sum, item) => sum + item.rating, 0) / reviews.value.length
   : 0)
 
+function showDemoUnavailable() {
+  if (!isDemoMode) return false
+  ElMessage.info(demoModeMessage)
+  return true
+}
+
 async function removeGoods() {
   if (!goods.value) return
+  if (showDemoUnavailable()) return
   try {
     await ElMessageBox.confirm('删除后商品将不再对外展示，确认删除吗？', '删除商品', { type: 'warning' })
     deleting.value = true
@@ -57,6 +66,7 @@ async function removeGoods() {
 
 async function buyGoods() {
   if (!goods.value) return
+  if (showDemoUnavailable()) return
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -77,6 +87,7 @@ async function buyGoods() {
 
 async function contactSeller() {
   if (!goods.value) return
+  if (showDemoUnavailable()) return
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -86,6 +97,7 @@ async function contactSeller() {
 
 async function toggleFavorite() {
   if (!goods.value) return
+  if (showDemoUnavailable()) return
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -104,6 +116,7 @@ async function toggleFavorite() {
 }
 
 async function openReport() {
+  if (showDemoUnavailable()) return
   if (!userStore.isAuthenticated) {
     await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
@@ -112,6 +125,7 @@ async function openReport() {
 }
 
 async function submitReport() {
+  if (showDemoUnavailable()) return
   if (!goods.value || reportDescription.value.trim().length < 5) {
     ElMessage.warning('请填写至少5个字符的举报说明')
     return
@@ -128,8 +142,22 @@ async function submitReport() {
 }
 
 onMounted(async () => {
+  const goodsId = String(route.params.id)
+  if (isDemoMode) {
+    const detail = getDemoGoodsDetail(goodsId)
+    if (!detail) {
+      ElMessage.warning('未找到对应的演示商品')
+      await router.replace('/goods')
+    } else {
+      goods.value = detail
+      relatedGoods.value = demoGoods
+        .filter(item => item.category.id === detail.category.id && item.id !== goodsId)
+        .slice(0, 4)
+    }
+    loading.value = false
+    return
+  }
   try {
-    const goodsId = String(route.params.id)
     const [detail, reviewPage] = await Promise.all([
       fetchGoodsDetail(goodsId),
       fetchGoodsReviews(goodsId, 1, 20),

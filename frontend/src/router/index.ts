@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { isDemoMode } from '@/config/runtime'
 
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -31,6 +32,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const hasToken = Boolean(localStorage.getItem('campus-market-token'))
   if (to.meta.requiresAuth && !hasToken) {
+    if (isDemoMode && (to.name === 'goods-publish' || to.name === 'goods-edit')) return true
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.meta.requiresAdmin) {

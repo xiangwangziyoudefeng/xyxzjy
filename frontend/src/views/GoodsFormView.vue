@@ -15,6 +15,8 @@ import ImageWithFallback from '@/components/ImageWithFallback.vue'
 import { useUserStore } from '@/stores/user'
 import type { Category, GoodsPayload } from '@/types/api'
 import { getApiErrorMessage } from '@/utils/apiError'
+import { demoCategories, getDemoGoodsDetail } from '@/data/demo'
+import { demoModeMessage, isDemoMode } from '@/config/runtime'
 
 const route = useRoute()
 const router = useRouter()
@@ -69,6 +71,10 @@ const rules: FormRules<GoodsPayload> = {
 }
 
 function beforeImageUpload(file: UploadRawFile) {
+  if (isDemoMode) {
+    ElMessage.info(demoModeMessage)
+    return false
+  }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     ElMessage.warning('仅支持 JPG、PNG、WebP 图片')
     return false
@@ -136,6 +142,10 @@ async function uploadImage(options: UploadRequestOptions) {
 }
 
 async function submit() {
+  if (isDemoMode) {
+    ElMessage.info(demoModeMessage)
+    return
+  }
   if (!(await formRef.value?.validate().catch(() => false))) return
   submitting.value = true
   try {
@@ -160,6 +170,24 @@ async function submit() {
 
 onMounted(async () => {
   loading.value = true
+  if (isDemoMode) {
+    categories.value = demoCategories
+    if (editingId.value) {
+      const goods = getDemoGoodsDetail(editingId.value)
+      if (!goods) {
+        ElMessage.warning('未找到对应的演示商品')
+        await router.replace('/goods')
+      } else {
+        form.title = goods.title
+        form.description = goods.description
+        form.price = Number(goods.price)
+        form.categoryId = goods.category.id
+        form.images = [...goods.images]
+      }
+    }
+    loading.value = false
+    return
+  }
   try {
     categories.value = await fetchCategories()
     if (editingId.value) {
